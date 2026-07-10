@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>My Orders - ShopEase</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; }
+    nav { background: #1a1a2e; color: white; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; }
+    nav h1 { font-size: 1.4rem; color: #e94560; }
+    nav a { color: white; text-decoration: none; margin-left: 16px; }
+    .container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    h2 { color: #1a1a2e; margin-bottom: 24px; }
+    .order-card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .order-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .order-id { color: #888; font-size: 0.85rem; }
+    .status { padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+    .status.Pending    { background: #fff3cd; color: #856404; }
+    .status.Processing { background: #cce5ff; color: #004085; }
+    .status.Shipped    { background: #d4edda; color: #155724; }
+    .status.Delivered  { background: #d4edda; color: #155724; }
+    .status.Cancelled  { background: #f8d7da; color: #721c24; }
+    .order-items { border-top: 1px solid #f0f0f0; padding-top: 16px; }
+    .order-item { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+    .order-item img { width: 50px; height: 50px; object-fit: cover; border-radius: 6px; background: #eee; }
+    .order-item .name { flex: 1; color: #333; font-size: 0.95rem; }
+    .order-item .qty { color: #888; font-size: 0.85rem; }
+    .order-item .price { color: #e94560; font-weight: 600; }
+    .order-total { text-align: right; margin-top: 12px; font-size: 1.1rem; font-weight: 700; color: #1a1a2e; }
+    .empty { text-align: center; padding: 80px; color: #aaa; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>🛒 ShopEase</h1>
+    <div>
+      <a href="products.html">Shop</a>
+      <a href="cart.html">Cart</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2>My Orders</h2>
+    <div id="ordersList"></div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function loadOrders() {
+      const res = await fetch('/api/orders/my', { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      const orders = data.orders || [];
+
+      if (!orders.length) {
+        document.getElementById('ordersList').innerHTML = '<div class="empty">No orders yet. <a href="products.html">Start shopping!</a></div>';
+        return;
+      }
+
+      document.getElementById('ordersList').innerHTML = orders.map(order => `
+        <div class="order-card">
+          <div class="order-header">
+            <div>
+              <div style="font-weight:600; color:#1a1a2e">Order #${order._id.slice(-8).toUpperCase()}</div>
+              <div class="order-id">${new Date(order.createdAt).toLocaleDateString()}</div>
+            </div>
+            <span class="status ${order.status}">${order.status}</span>
+          </div>
+          <div class="order-items">
+            ${order.items.map(item => `
+              <div class="order-item">
+                <img src="${item.product?.image || 'https://via.placeholder.com/50?text=?'}" />
+                <span class="name">${item.product?.name || 'Product'}</span>
+                <span class="qty">x${item.quantity}</span>
+                <span class="price">$${(item.price * item.quantity).toFixed(2)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="order-total">Total: $${order.totalAmount.toFixed(2)}</div>
+        </div>
+      `).join('');
+    }
+
+    loadOrders();
+  </script>
+</body>
+</html>

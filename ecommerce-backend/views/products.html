@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Products - ShopEase</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; }
+    nav { background: #1a1a2e; color: white; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; }
+    nav h1 { font-size: 1.4rem; color: #e94560; }
+    nav div { display: flex; gap: 16px; align-items: center; }
+    nav a { color: white; text-decoration: none; font-size: 0.95rem; }
+    nav a:hover { color: #e94560; }
+    #cartCount { background: #e94560; color: white; border-radius: 50%; padding: 2px 7px; font-size: 0.8rem; }
+    .search-bar { background: white; padding: 20px 32px; display: flex; gap: 12px; flex-wrap: wrap; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .search-bar input, .search-bar select { padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; }
+    .search-bar input { flex: 1; min-width: 200px; }
+    .btn { background: #e94560; color: white; padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.95rem; }
+    .btn:hover { background: #c73652; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px; padding: 32px; }
+    .product-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.08); transition: transform 0.2s; }
+    .product-card:hover { transform: translateY(-4px); }
+    .product-card img { width: 100%; height: 180px; object-fit: cover; background: #eee; }
+    .product-info { padding: 16px; }
+    .product-info h3 { color: #1a1a2e; font-size: 1rem; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .product-info .category { color: #aaa; font-size: 0.8rem; margin-bottom: 8px; }
+    .product-info .price { color: #e94560; font-size: 1.2rem; font-weight: 700; margin-bottom: 8px; }
+    .product-info .stock { font-size: 0.8rem; color: #888; margin-bottom: 12px; }
+    .stars { color: #f0a500; font-size: 0.85rem; margin-bottom: 8px; }
+    .add-btn { width: 100%; background: #1a1a2e; color: white; padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9rem; }
+    .add-btn:hover { background: #e94560; }
+    .no-products { text-align: center; padding: 80px; color: #aaa; font-size: 1.1rem; }
+    #toast { position: fixed; bottom: 24px; right: 24px; background: #1a1a2e; color: white; padding: 14px 24px; border-radius: 8px; display: none; z-index: 999; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>🛒 ShopEase</h1>
+    <div>
+      <a href="index.html">Home</a>
+      <a href="cart.html">🛒 Cart <span id="cartCount">0</span></a>
+      <a href="orders.html">My Orders</a>
+      <a href="#" onclick="logout()">Logout</a>
+    </div>
+  </nav>
+
+  <div class="search-bar">
+    <input type="text" id="search" placeholder="Search products..." oninput="fetchProducts()" />
+    <select id="category" onchange="fetchProducts()">
+      <option value="">All Categories</option>
+      <option value="Electronics">Electronics</option>
+      <option value="Clothing">Clothing</option>
+      <option value="Books">Books</option>
+      <option value="Home">Home</option>
+      <option value="Sports">Sports</option>
+      <option value="Other">Other</option>
+    </select>
+    <input type="number" id="minPrice" placeholder="Min Price" onchange="fetchProducts()" style="width:120px" />
+    <input type="number" id="maxPrice" placeholder="Max Price" onchange="fetchProducts()" style="width:120px" />
+  </div>
+
+  <div class="grid" id="productGrid">
+    <div class="no-products">Loading products...</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const token = localStorage.getItem('token');
+
+    async function fetchProducts() {
+      const search = document.getElementById('search').value;
+      const category = document.getElementById('category').value;
+      const minPrice = document.getElementById('minPrice').value;
+      const maxPrice = document.getElementById('maxPrice').value;
+
+      let url = '/api/products?';
+      if (search) url += `search=${search}&`;
+      if (category) url += `category=${category}&`;
+      if (minPrice) url += `minPrice=${minPrice}&`;
+      if (maxPrice) url += `maxPrice=${maxPrice}&`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        renderProducts(data.products || []);
+      } catch (err) {
+        document.getElementById('productGrid').innerHTML = '<div class="no-products">Failed to load products</div>';
+      }
+    }
+
+    function renderProducts(products) {
+      const grid = document.getElementById('productGrid');
+      if (!products.length) {
+        grid.innerHTML = '<div class="no-products">No products found</div>';
+        return;
+      }
+      grid.innerHTML = products.map(p => `
+        <div class="product-card">
+          <img src="${p.image || 'https://via.placeholder.com/250x180?text=No+Image'}" alt="${p.name}" onerror="this.src='https://via.placeholder.com/250x180?text=No+Image'"/>
+          <div class="product-info">
+            <h3 title="${p.name}">${p.name}</h3>
+            <div class="category">${p.category}</div>
+            <div class="stars">${'★'.repeat(Math.round(p.averageRating || 0))}${'☆'.repeat(5 - Math.round(p.averageRating || 0))} (${p.ratings?.length || 0})</div>
+            <div class="price">$${p.price.toFixed(2)}</div>
+            <div class="stock">Stock: ${p.stock}</div>
+            <button class="add-btn" onclick="addToCart('${p._id}')">Add to Cart</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addToCart(productId) {
+      if (!token) { window.location.href = 'login.html'; return; }
+      try {
+        const res = await fetch('/api/cart/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ productId, quantity: 1 }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast('✅ Added to cart!');
+          updateCartCount();
+        } else {
+          showToast('❌ ' + data.message);
+        }
+      } catch { showToast('❌ Error adding to cart'); }
+    }
+
+    async function updateCartCount() {
+      if (!token) return;
+      try {
+        const res = await fetch('/api/cart', { headers: { 'Authorization': `Bearer ${token}` } });
+        const data = await res.json();
+        const count = data.cart?.items?.length || 0;
+        document.getElementById('cartCount').textContent = count;
+      } catch {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 2500);
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    fetchProducts();
+    updateCartCount();
+  </script>
+</body>
+</html>

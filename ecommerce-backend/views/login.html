@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Login - ShopEase</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: white; padding: 40px; border-radius: 16px; width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+    h2 { text-align: center; color: #1a1a2e; margin-bottom: 8px; }
+    p.sub { text-align: center; color: #888; margin-bottom: 28px; font-size: 0.9rem; }
+    label { display: block; margin-bottom: 6px; color: #555; font-size: 0.9rem; font-weight: 600; }
+    input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; margin-bottom: 18px; }
+    input:focus { outline: none; border-color: #e94560; }
+    .btn { width: 100%; background: #e94560; color: white; padding: 14px; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+    .btn:hover { background: #c73652; }
+    .msg { text-align: center; margin-top: 16px; font-size: 0.9rem; }
+    .msg a { color: #e94560; text-decoration: none; }
+    #alert { padding: 10px; border-radius: 8px; margin-bottom: 16px; display: none; text-align: center; font-size: 0.9rem; }
+    .error { background: #ffe5e5; color: #c00; }
+    .success { background: #e5ffe5; color: #080; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>🛒 ShopEase</h2>
+    <p class="sub">Sign in to your account</p>
+    <div id="alert"></div>
+    <label>Email</label>
+    <input type="email" id="email" placeholder="you@example.com" />
+    <label>Password</label>
+    <input type="password" id="password" placeholder="••••••••" />
+    <button class="btn" onclick="login()">Login</button>
+    <div class="msg">Don't have an account? <a href="register.html">Register</a></div>
+    <div class="msg" style="margin-top:8px"><a href="index.html">← Back to Home</a></div>
+  </div>
+
+  <script>
+    async function login() {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const alert = document.getElementById('alert');
+
+      if (!email || !password) {
+        showAlert('Please fill all fields', 'error'); return;
+      }
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          localStorage.setItem('token', data.token);
+          localStorage.setItem('user', JSON.stringify(data.user));
+          showAlert('Login successful! Redirecting...', 'success');
+          setTimeout(() => {
+            const role = data.user.role;
+            if (role === 'admin') window.location.href = 'admin.html';
+            else if (role === 'seller') window.location.href = 'seller.html';
+            else window.location.href = 'products.html';
+          }, 1000);
+        } else {
+          showAlert(data.message, 'error');
+        }
+      } catch (err) {
+        showAlert('Server error. Please try again.', 'error');
+      }
+    }
+
+    function showAlert(msg, type) {
+      const el = document.getElementById('alert');
+      el.textContent = msg;
+      el.className = type;
+      el.style.display = 'block';
+    }
+  </script>
+</body>
+</html>

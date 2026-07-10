@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cart - ShopEase</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; }
+    nav { background: #1a1a2e; color: white; padding: 16px 32px; display: flex; justify-content: space-between; align-items: center; }
+    nav h1 { font-size: 1.4rem; color: #e94560; }
+    nav a { color: white; text-decoration: none; margin-left: 16px; }
+    .container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+    h2 { color: #1a1a2e; margin-bottom: 24px; }
+    .cart-item { background: white; border-radius: 12px; padding: 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .cart-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; background: #eee; }
+    .cart-item .info { flex: 1; }
+    .cart-item .info h3 { color: #1a1a2e; margin-bottom: 4px; }
+    .cart-item .info .price { color: #e94560; font-weight: 700; }
+    .qty-controls { display: flex; align-items: center; gap: 10px; }
+    .qty-btn { background: #eee; border: none; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 1.1rem; }
+    .qty-btn:hover { background: #e94560; color: white; }
+    .remove-btn { background: #ffe5e5; color: #e94560; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+    .remove-btn:hover { background: #e94560; color: white; }
+    .summary { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .summary h3 { color: #1a1a2e; margin-bottom: 20px; font-size: 1.2rem; }
+    .summary .row { display: flex; justify-content: space-between; margin-bottom: 12px; color: #555; }
+    .summary .total { font-size: 1.2rem; font-weight: 700; color: #1a1a2e; border-top: 1px solid #eee; padding-top: 12px; margin-top: 12px; }
+    .btn { width: 100%; background: #e94560; color: white; padding: 14px; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 16px; }
+    .btn:hover { background: #c73652; }
+    .empty { text-align: center; padding: 80px; color: #aaa; }
+    .addr-input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>🛒 ShopEase</h1>
+    <div>
+      <a href="products.html">← Continue Shopping</a>
+      <a href="orders.html">My Orders</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2>Your Cart</h2>
+    <div id="cartItems"></div>
+
+    <div class="summary" id="summary" style="display:none">
+      <h3>Order Summary</h3>
+      <div class="row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+      <div class="row"><span>Shipping</span><span>Free</span></div>
+      <div class="row total"><span>Total</span><span id="total">$0.00</span></div>
+
+      <h3 style="margin-top:20px">Shipping Address</h3>
+      <input class="addr-input" id="street" placeholder="Street address" />
+      <input class="addr-input" id="city" placeholder="City" />
+      <input class="addr-input" id="country" placeholder="Country" />
+
+      <button class="btn" onclick="placeOrder()">Place Order 🎉</button>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function loadCart() {
+      const res = await fetch('/api/cart', { headers: { 'Authorization': `Bearer ${token}` } });
+      const data = await res.json();
+      const items = data.cart?.items || [];
+      const total = data.totalAmount || 0;
+
+      if (!items.length) {
+        document.getElementById('cartItems').innerHTML = '<div class="empty">🛒 Your cart is empty. <a href="products.html">Shop now</a></div>';
+        return;
+      }
+
+      document.getElementById('cartItems').innerHTML = items.map(item => `
+        <div class="cart-item">
+          <img src="${item.product?.image || 'https://via.placeholder.com/80?text=?'}" alt="${item.product?.name}" />
+          <div class="info">
+            <h3>${item.product?.name}</h3>
+            <div class="price">$${item.product?.price?.toFixed(2)}</div>
+          </div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="updateQty('${item.product?._id}', ${item.quantity - 1})">−</button>
+            <span>${item.quantity}</span>
+            <button class="qty-btn" onclick="updateQty('${item.product?._id}', ${item.quantity + 1})">+</button>
+          </div>
+          <button class="remove-btn" onclick="removeItem('${item.product?._id}')">Remove</button>
+        </div>
+      `).join('');
+
+      document.getElementById('subtotal').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('total').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('summary').style.display = 'block';
+    }
+
+    async function updateQty(productId, qty) {
+      await fetch('/api/cart/update', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ productId, quantity: qty }),
+      });
+      loadCart();
+    }
+
+    async function removeItem(productId) {
+      await fetch(`/api/cart/remove/${productId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      loadCart();
+    }
+
+    async function placeOrder() {
+      const street = document.getElementById('street').value.trim();
+      const city = document.getElementById('city').value.trim();
+      const country = document.getElementById('country').value.trim();
+
+      if (!street || !city || !country) { alert('Please fill in shipping address'); return; }
+
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ shippingAddress: { street, city, country }, paymentMethod: 'COD' }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        alert('🎉 Order placed successfully!');
+        window.location.href = 'orders.html';
+      } else {
+        alert('Error: ' + data.message);
+      }
+    }
+
+    loadCart();
+  </script>
+</body>
+</html>
